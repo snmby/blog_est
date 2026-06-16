@@ -4,7 +4,7 @@ Decap CMS configuration for GitHub Pages.
 
 GitHub OAuth App callback URL:
 
-`https://decap-auth.snmby.workers.dev/callback`
+`https://decap-auth-snmby.snmby-blog.workers.dev/callback`
 
 Deploy the worker in `decap-auth/`, then set its secrets:
 

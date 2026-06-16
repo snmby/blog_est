@@ -7,6 +7,7 @@ const AUTH_PATH = "/auth";
 const CALLBACK_PATH = "/callback";
 const GITHUB_AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
 const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
+const DEFAULT_STATE = "decap";
 
 function html(message: string, origin: string) {
   return `<!doctype html>
@@ -19,6 +20,7 @@ function html(message: string, origin: string) {
   <body>
     <script>
       if (window.opener) {
+        window.opener.postMessage("authorizing:github", ${JSON.stringify(origin)});
         window.opener.postMessage(${JSON.stringify(message)}, ${JSON.stringify(origin)});
       }
       window.close();
@@ -74,7 +76,7 @@ export default {
       githubUrl.searchParams.set("redirect_uri", redirectUri);
       githubUrl.searchParams.set("scope", "repo,user:email");
       githubUrl.searchParams.set("allow_signup", "true");
-      githubUrl.searchParams.set("state", "decap");
+      githubUrl.searchParams.set("state", DEFAULT_STATE);
 
       return Response.redirect(githubUrl.toString(), 302);
     }
@@ -83,13 +85,13 @@ export default {
       const error = url.searchParams.get("error");
       const code = url.searchParams.get("code");
       if (error) {
-        return new Response(html(`authorization:github:error:${error}`, url.origin), {
+        return new Response(html(`authorization:github:error:${JSON.stringify({ message: error })}`, url.origin), {
           headers: { "content-type": "text/html; charset=utf-8" },
         });
       }
 
       if (!code) {
-        return new Response(html("authorization:github:error:missing_code", url.origin), {
+        return new Response(html(`authorization:github:error:${JSON.stringify({ message: "missing_code" })}`, url.origin), {
           status: 400,
           headers: { "content-type": "text/html; charset=utf-8" },
         });
@@ -97,15 +99,21 @@ export default {
 
       try {
         const token = await exchangeCode(code, redirectUri, env);
-        return new Response(html(`authorization:github:success:${token}`, url.origin), {
+        return new Response(
+          html(`authorization:github:success:${JSON.stringify({ token })}`, url.origin),
+          {
           headers: { "content-type": "text/html; charset=utf-8" },
-        });
+          },
+        );
       } catch (err) {
         const message = err instanceof Error ? err.message : "oauth_failed";
-        return new Response(html(`authorization:github:error:${message}`, url.origin), {
+        return new Response(
+          html(`authorization:github:error:${JSON.stringify({ message })}`, url.origin),
+          {
           status: 500,
           headers: { "content-type": "text/html; charset=utf-8" },
-        });
+          },
+        );
       }
     }
 
